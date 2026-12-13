@@ -4,6 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Master Classroom</title>
+  <meta name="description" content="Master Classroom ระบบบริหารจัดการการเรียนรู้อัจฉริยะในชั้นเรียน ติดตามงาน คะแนน และกิจกรรม">
+
+  <!-- Open Graph / การ์ดพรีวิวเวลาแชร์ลิงก์ใน LINE และ Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Master Classroom">
+  <meta property="og:title" content="Master Classroom">
+  <meta property="og:description" content="ระบบบริหารจัดการการเรียนรู้อัจฉริยะในชั้นเรียน ติดตามงาน คะแนน และกิจกรรม">
+  <meta property="og:url" content="https://kittipitfam2546-ai.github.io/master-classroom/">
+  <meta property="og:image" content="https://kittipitfam2546-ai.github.io/master-classroom/cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <!-- Twitter / X Large Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Master Classroom">
+  <meta name="twitter:description" content="ระบบบริหารจัดการการเรียนรู้อัจฉริยะในชั้นเรียน ติดตามงาน คะแนน และกิจกรรม">
+  <meta name="twitter:image" content="https://kittipitfam2546-ai.github.io/master-classroom/cover.png">
 
   <!-- Mobile Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,9 +34,7 @@
 
   <style>
     :root {
-      /* ความสูงสำหรับซ่อนแถบแบนเนอร์ของ Google Apps Script
-         หากเปิดใช้งานแล้วพบแถบแจ้งเตือนของ Google โผล่ด้านบน ให้ปรับเพิ่มเป็น 24px–28px ตามความเหมาะสม */
-      --gas-banner-height: 0px;
+      --gas-banner-height: 40px;
       --bg-color: #1e1b4b;
       --accent-color: #fbbf24;
     }
@@ -67,7 +82,6 @@
       border: 0;
     }
 
-    /* Loading Screen */
     #loading-screen {
       position: fixed;
       inset: 0;
@@ -151,13 +165,9 @@
         }, 500);
       }
 
-      // เฟดหน้าโหลดออกเมื่อเนื้อหาใน iframe โหลดเสร็จ
       iframe.addEventListener('load', hideLoader);
-
-      // ระบบ Timeout กันหน้าโหลดค้าง (8 วินาที)
       setTimeout(hideLoader, 8000);
 
-      // ป้องกัน Address bar เปลี่ยนแปลงระหว่างใช้งาน
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, document.title, lockedUrl);
         window.addEventListener('hashchange', function () {
