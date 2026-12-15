@@ -270,6 +270,83 @@
       /* =====================================================================
          3. เชื่อมต่อ OneSignal Web Push SDK v16 (รองรับทั้งนอกแอปและในแอป)
          ===================================================================== */
+      var subBtn = document.getElementById('push-subscribe-btn');
+      var subBtnLabel = subBtn ? subBtn.querySelector('span:last-child') : null;
+      var oneSignalInstance = null;
+      var initErrorText = '';
+      var isOneSignalReady = false;
+
+      function setSubButtonState(visible, text) {
+        if (!subBtn) return;
+        subBtn.style.display = visible ? 'flex' : 'none';
+        if (subBtnLabel && text) subBtnLabel.textContent = text;
+      }
+
+      /* หากกดปุ่มเปิดรับการแจ้งเตือน จะเช็กความพร้อมและสั่ง optIn เข้า OneSignal โดยตรง */
+      if (subBtn) {
+        subBtn.addEventListener('click', async function () {
+          if (initErrorText) {
+            showInAppBanner('⚠️ ยังเชื่อมต่อ OneSignal ไม่สำเร็จ', initErrorText);
+            return;
+          }
+          if (!isOneSignalReady || !oneSignalInstance) {
+            showInAppBanner('⏳ กำลังเชื่อมต่อระบบแจ้งเตือน', 'กรุณารอสักครู่แล้วกดปุ่มอีกครั้งครับ');
+            return;
+          }
+
+          try {
+            var supported = oneSignalInstance.Notifications && typeof oneSignalInstance.Notifications.isPushSupported === 'function'
+              ? oneSignalInstance.Notifications.isPushSupported()
+              : ('Notification' in window && 'serviceWorker' in navigator);
+
+            if (!supported) {
+              showInAppBanner(
+                '📱 เปิดผ่านไอคอนแอปบนหน้าจอโฮม',
+                'บน iPad/iPhone กรุณากดปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดแอปจากหน้าจอโฮมเพื่อรับแจ้งเตือนครับ'
+              );
+              return;
+            }
+
+            if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+              showInAppBanner(
+                '🚫 การแจ้งเตือนถูกบล็อกไว้',
+                'กรุณาเปิดอนุญาตการแจ้งเตือนใน การตั้งค่าเครื่อง / เบราว์เซอร์ สำหรับ Master Classroom แล้วรีเฟรชครับ'
+              );
+              return;
+            }
+
+            setSubButtonState(true, 'กำลังลงทะเบียน...');
+            await oneSignalInstance.Notifications.requestPermission();
+            if (oneSignalInstance.User && oneSignalInstance.User.PushSubscription && typeof oneSignalInstance.User.PushSubscription.optIn === 'function') {
+              await oneSignalInstance.User.PushSubscription.optIn();
+            }
+
+            var optedInNow = Boolean(
+              oneSignalInstance.User &&
+              oneSignalInstance.User.PushSubscription &&
+              oneSignalInstance.User.PushSubscription.optedIn
+            );
+
+            if (optedInNow) {
+              setSubButtonState(false);
+              showInAppBanner(
+                '✅ เปิดรับการแจ้งเตือนสำเร็จ!',
+                'เครื่องนี้ลงทะเบียนกับ Master Classroom เรียบร้อยแล้ว พร้อมรับแจ้งเตือนทันที'
+              );
+            } else {
+              setSubButtonState(true, 'เปิดรับการแจ้งเตือน');
+              showInAppBanner(
+                '⚠️ ยังลงทะเบียนไม่สำเร็จ',
+                'กรุณาเช็กว่าใน OneSignal → Platforms → Web เลือกแบบ Custom Code และกด Save แล้วครับ'
+              );
+            }
+          } catch (errClick) {
+            setSubButtonState(true, 'เปิดรับการแจ้งเตือน');
+            showInAppBanner('⚠️ ลงทะเบียนไม่สำเร็จ', (errClick && errClick.message) ? errClick.message : String(errClick));
+          }
+        });
+      }
+
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       window.OneSignalDeferred.push(async function (OneSignal) {
         try {
@@ -279,32 +356,40 @@
             serviceWorkerPath: 'master-classroom/sw.js'
           });
 
-          var subBtn = document.getElementById('push-subscribe-btn');
+          oneSignalInstance = OneSignal;
+          isOneSignalReady = true;
 
           function updateButtonVisibility() {
-            if (!subBtn) return;
-            var isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
-            subBtn.style.display = isOptedIn ? 'none' : 'flex';
+            var isOptedIn = Boolean(
+              OneSignal.User &&
+              OneSignal.User.PushSubscription &&
+              OneSignal.User.PushSubscription.optedIn
+            );
+            setSubButtonState(!isOptedIn, 'เปิดรับการแจ้งเตือน');
+          }
+
+          /* หากเบราว์เซอร์อนุญาตไว้ก่อนแล้ว แต่ยังไม่เคย optIn ให้ลงทะเบียนอัตโนมัติ */
+          var permGranted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+          var alreadyOptedIn = Boolean(
+            OneSignal.User &&
+            OneSignal.User.PushSubscription &&
+            OneSignal.User.PushSubscription.optedIn
+          );
+          if (permGranted && !alreadyOptedIn && OneSignal.User && OneSignal.User.PushSubscription && typeof OneSignal.User.PushSubscription.optIn === 'function') {
+            try {
+              await OneSignal.User.PushSubscription.optIn();
+            } catch (ignoreAutoOptIn) {}
           }
 
           updateButtonVisibility();
+
           if (OneSignal.User && OneSignal.User.PushSubscription) {
             OneSignal.User.PushSubscription.addEventListener('change', updateButtonVisibility);
           }
 
-          if (subBtn) {
-            subBtn.addEventListener('click', async function () {
-              try {
-                await OneSignal.Notifications.requestPermission();
-                updateButtonVisibility();
-              } catch (errPerm) {
-                console.warn('Request permission error:', errPerm);
-              }
-            });
-          }
-
           /* ดักรับแจ้งเตือนเมื่อผู้ใช้กำลังเปิดแอปค้างไว้ (Foreground) */
           if (OneSignal.Notifications && typeof OneSignal.Notifications.addEventListener === 'function') {
+            OneSignal.Notifications.addEventListener('permissionChange', updateButtonVisibility);
             OneSignal.Notifications.addEventListener('foregroundWillDisplay', function (event) {
               try {
                 var n = event && event.notification ? event.notification : {};
@@ -315,9 +400,20 @@
             });
           }
         } catch (errInit) {
+          initErrorText = (errInit && errInit.message) ? errInit.message : String(errInit);
           console.warn('OneSignal init error:', errInit);
+          setSubButtonState(true, '⚠️ เช็กการตั้งค่าแจ้งเตือน');
+          showInAppBanner('⚠️ เชื่อมต่อ OneSignal ไม่สำเร็จ', initErrorText);
         }
       });
+
+      /* แจ้งเตือนหากโหลดสคริปต์ OneSignal ไม่สำเร็จภายใน 10 วินาที */
+      setTimeout(function () {
+        if (!isOneSignalReady && !initErrorText) {
+          initErrorText = 'โหลด OneSignal SDK ไม่สำเร็จ (อาจติด AdBlock หรืออินเทอร์เน็ตช้า)';
+          setSubButtonState(true, '⚠️ โหลดแจ้งเตือนไม่สำเร็จ');
+        }
+      }, 10000);
     })();
   </script>
 </body>
