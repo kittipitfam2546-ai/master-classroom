@@ -21,27 +21,25 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
 
-  <!-- Mobile Web App Meta Tags -->
+  <!-- Mobile Web App Meta Tags (รองรับ iPadOS / iOS PWA) -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Master Classroom">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#1e1b4b">
 
+  <!-- Google Fonts & Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+
   <!-- OneSignal Web Push SDK v16 -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 
   <style>
     :root {
-      --gas-banner-height: 10px;
-      --bg-color: #1e1b4b;
-      --accent-color: #fbbf24;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+      --gas-banner-height: 5px;
     }
 
     html, body {
@@ -49,179 +47,278 @@
       height: 100vh;
       height: 100dvh;
       overflow: hidden;
-      background-color: var(--bg-color);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       overscroll-behavior: none;
+      font-family: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
     }
 
-    .app-shell {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
+    /* พื้นที่ปลอดภัยสำหรับแถบสถานะของ iPad / iPhone */
+    .safe-top-shell {
       padding-top: env(safe-area-inset-top);
-      background-color: var(--bg-color);
-      overflow: hidden;
     }
 
-    .iframe-viewport {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #ffffff;
-    }
-
+    /* ซ่อนแถบแบนเนอร์ Google Apps Script ด้านบนของ iframe */
     #gas-frame {
-      display: block;
-      width: 100%;
       height: calc(100% + var(--gas-banner-height));
       margin-top: calc(var(--gas-banner-height) * -1);
-      border: 0;
     }
 
-    #push-subscribe-btn {
-      position: fixed;
-      right: 16px;
-      bottom: calc(16px + env(safe-area-inset-bottom));
-      z-index: 9000;
-      display: none;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 16px;
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      border-radius: 999px;
-      background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 100%);
-      color: #ffffff;
-      font-size: 0.875rem;
-      font-weight: 600;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-      cursor: pointer;
+    /* ตำแหน่งแถบแจ้งเตือนลอยในแอป (รองรับ Safe Area บน iPad/iPhone) */
+    #inapp-push-banner {
+      top: calc(12px + env(safe-area-inset-top));
+      transform: translate(-50%, -150%);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
     }
 
-    #loading-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding-top: env(safe-area-inset-top);
-      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4c1d95 100%);
-      color: #ffffff;
+    #inapp-push-banner.is-visible {
+      transform: translate(-50%, 0);
       opacity: 1;
-      visibility: visible;
-      transition: opacity 0.45s ease, visibility 0.45s ease;
+      pointer-events: auto;
     }
 
-    #loading-screen.is-hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
+    /* ตำแหน่งปุ่มเปิดรับการแจ้งเตือน (รองรับ Safe Area ด้านล่าง) */
+    #push-subscribe-btn {
+      bottom: calc(16px + env(safe-area-inset-bottom));
     }
 
-    .spinner {
-      width: 44px;
-      height: 44px;
-      border: 4px solid rgba(255, 255, 255, 0.22);
-      border-top-color: var(--accent-color);
-      border-radius: 50%;
-      animation: spin 0.85s linear infinite;
-    }
-
-    .loading-title {
-      font-size: 1.125rem;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-    }
-
-    .loading-subtitle {
-      font-size: 0.875rem;
-      color: rgba(255, 255, 255, 0.75);
-    }
-
-    @keyframes spin {
+    /* อนิเมชันหมุนของหน้าจอโหลด */
+    @keyframes mcSpin {
       to { transform: rotate(360deg); }
+    }
+    .mc-spinner {
+      animation: mcSpin 0.85s linear infinite;
     }
   </style>
 </head>
-<body>
-  <div id="loading-screen" role="status" aria-live="polite">
-    <div class="spinner" aria-hidden="true"></div>
-    <div class="loading-title">Master Classroom</div>
-    <div class="loading-subtitle">กำลังโหลดระบบ...</div>
+<body class="m-0 p-0 bg-[#1e1b4b] select-none">
+
+  <!-- หน้าจอโหลดเริ่มต้น (Splash Screen) -->
+  <div
+    id="loading-screen"
+    role="status"
+    aria-live="polite"
+    class="safe-top-shell fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#1e1b4b] via-[#312e81] to-[#4c1d95] text-white transition-all duration-500"
+  >
+    <div class="mc-spinner w-11 h-11 rounded-full border-4 border-white/25 border-t-amber-400" aria-hidden="true"></div>
+    <div class="text-lg font-semibold tracking-wide">Master Classroom</div>
+    <div class="text-sm text-white/75">กำลังโหลดระบบ...</div>
   </div>
 
-  <button id="push-subscribe-btn" type="button">
+  <!-- แถบหน้าต่างลอยแจ้งเตือนภายในแอป (เด้งลงมาจากด้านบนเมื่อมี Push เข้ามาขณะเปิดแอปอยู่) -->
+  <div
+    id="inapp-push-banner"
+    role="status"
+    aria-live="assertive"
+    class="fixed left-1/2 z-[9500] w-[min(420px,calc(100vw-24px))] opacity-0 pointer-events-none rounded-2xl border border-violet-400/35 bg-slate-900/95 backdrop-blur-xl text-white shadow-2xl p-3.5"
+  >
+    <div class="flex items-start gap-3">
+      <!-- ไอคอนแอปพร้อม Fallback กรณีโหลดรูปไม่สำเร็จ -->
+      <div class="relative w-10 h-10 rounded-xl bg-gradient-to-br from-violet-700 to-purple-500 flex items-center justify-center shrink-0 overflow-hidden shadow">
+        <img
+          src="icon.png"
+          alt="Master Classroom"
+          class="w-full h-full object-cover"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+        >
+        <span class="hidden w-full h-full items-center justify-center text-sm font-bold text-white">M+</span>
+      </div>
+
+      <!-- เนื้อหาข้อความแจ้งเตือน -->
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Master Classroom</span>
+          <span class="text-[11px] text-slate-400">ตอนนี้</span>
+        </div>
+        <div id="inapp-push-title" class="text-sm font-bold text-white truncate mt-0.5">การแจ้งเตือนใหม่</div>
+        <div id="inapp-push-body" class="text-xs text-slate-200 leading-relaxed mt-0.5 break-words"></div>
+      </div>
+
+      <!-- ปุ่มปิดแบนเนอร์ -->
+      <button
+        id="inapp-push-close"
+        type="button"
+        aria-label="ปิดการแจ้งเตือน"
+        class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center text-sm shrink-0 transition cursor-pointer"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <!-- ปุ่มเปิดรับการแจ้งเตือน (แสดงเฉพาะเครื่องที่ยังไม่ได้กดอนุญาต) -->
+  <button
+    id="push-subscribe-btn"
+    type="button"
+    class="fixed right-4 z-[9000] hidden items-center gap-2 px-4 py-2.5 rounded-full border border-amber-400/50 bg-gradient-to-br from-[#1e1b4b] to-[#4c1d95] text-white text-sm font-semibold shadow-xl hover:brightness-110 active:scale-95 transition cursor-pointer"
+  >
     <span>🔔</span>
     <span>เปิดรับการแจ้งเตือน</span>
   </button>
 
-  <main class="app-shell">
-    <div class="iframe-viewport">
+  <!-- พื้นที่แสดงผลแอปหลัก (Google Apps Script Web App) -->
+  <main class="safe-top-shell fixed inset-0 w-full h-full bg-[#1e1b4b] overflow-hidden">
+    <div class="relative w-full h-full overflow-hidden bg-white">
       <iframe
         id="gas-frame"
         src="https://script.google.com/macros/s/AKfycbz2lL0Trc5N3vRlH6kbUURct2ZAEq7gnn4SWm36BhJAAGdqxUGQcEfqtkImpdWtvdUo/exec"
         title="Master Classroom"
         allow="fullscreen"
         allowfullscreen
+        class="block w-full border-0"
       ></iframe>
     </div>
   </main>
 
   <script>
     (function () {
-      const iframe = document.getElementById('gas-frame');
-      const loader = document.getElementById('loading-screen');
-      const lockedUrl = window.location.pathname + window.location.search;
-      let isHidden = false;
+      'use strict';
+
+      /* =====================================================================
+         1. จัดการหน้าจอโหลดและล็อก URL หลัก
+         ===================================================================== */
+      var iframe = document.getElementById('gas-frame');
+      var loader = document.getElementById('loading-screen');
+      var lockedUrl = window.location.pathname + window.location.search;
+      var isHidden = false;
 
       function hideLoader() {
-        if (isHidden) return;
+        if (isHidden || !loader) return;
         isHidden = true;
-        loader.classList.add('is-hidden');
+        loader.classList.add('opacity-0', 'pointer-events-none');
         setTimeout(function () {
           loader.style.display = 'none';
         }, 500);
       }
 
-      iframe.addEventListener('load', hideLoader);
+      if (iframe) iframe.addEventListener('load', hideLoader);
       setTimeout(hideLoader, 8000);
 
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState(null, document.title, lockedUrl);
-        window.addEventListener('hashchange', function () {
+      try {
+        if (window.history && window.history.replaceState) {
           window.history.replaceState(null, document.title, lockedUrl);
-        });
+          window.addEventListener('hashchange', function () {
+            window.history.replaceState(null, document.title, lockedUrl);
+          });
+        }
+      } catch (ignoreHistory) {}
+
+      /* =====================================================================
+         2. ระบบหน้าต่างแจ้งเตือนลอยภายในแอป (In-App Floating Banner)
+            ใช้แสดงทันทีเมื่อมีแจ้งเตือนเข้ามาขณะผู้ใช้เปิดแอปค้างไว้ (เช่น บน iPad)
+         ===================================================================== */
+      var bannerEl = document.getElementById('inapp-push-banner');
+      var bannerTitleEl = document.getElementById('inapp-push-title');
+      var bannerBodyEl = document.getElementById('inapp-push-body');
+      var bannerCloseBtn = document.getElementById('inapp-push-close');
+      var bannerHideTimer = null;
+      var touchStartY = 0;
+
+      /** เล่นเสียงแจ้งเตือนเบาๆ ด้วย Web Audio API (ไม่พึ่งไฟล์เสียงภายนอก) */
+      function playSoftChime() {
+        try {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          var ctx = new AudioCtx();
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.36);
+        } catch (ignoreAudio) {}
       }
+
+      function hideInAppBanner() {
+        if (!bannerEl) return;
+        bannerEl.classList.remove('is-visible');
+        clearTimeout(bannerHideTimer);
+      }
+
+      function showInAppBanner(title, body) {
+        if (!bannerEl || !bannerTitleEl || !bannerBodyEl) return;
+        bannerTitleEl.textContent = title || 'Master Classroom';
+        bannerBodyEl.textContent = body || 'มีการอัปเดตใหม่ในห้องเรียน';
+        bannerEl.classList.add('is-visible');
+        playSoftChime();
+
+        clearTimeout(bannerHideTimer);
+        bannerHideTimer = setTimeout(hideInAppBanner, 6500);
+      }
+
+      if (bannerCloseBtn) {
+        bannerCloseBtn.addEventListener('click', hideInAppBanner);
+      }
+
+      /* รองรับการปัดขึ้นบนหน้าจอสัมผัส (iPad/มือถือ) เพื่อปิดแถบแจ้งเตือน */
+      if (bannerEl) {
+        bannerEl.addEventListener('touchstart', function (e) {
+          if (e.touches && e.touches[0]) touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        bannerEl.addEventListener('touchend', function (e) {
+          if (e.changedTouches && e.changedTouches[0]) {
+            var deltaY = e.changedTouches[0].clientY - touchStartY;
+            if (deltaY < -20) hideInAppBanner();
+          }
+        }, { passive: true });
+      }
+
+      /* =====================================================================
+         3. เชื่อมต่อ OneSignal Web Push SDK v16 (รองรับทั้งนอกแอปและในแอป)
+         ===================================================================== */
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function (OneSignal) {
+        try {
+          await OneSignal.init({
+            appId: 'b4e9ec66-6535-4c92-bc2d-39ba8ebe9364',
+            serviceWorkerParam: { scope: '/master-classroom/' },
+            serviceWorkerPath: 'master-classroom/sw.js'
+          });
+
+          var subBtn = document.getElementById('push-subscribe-btn');
+
+          function updateButtonVisibility() {
+            if (!subBtn) return;
+            var isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+            subBtn.style.display = isOptedIn ? 'none' : 'flex';
+          }
+
+          updateButtonVisibility();
+          if (OneSignal.User && OneSignal.User.PushSubscription) {
+            OneSignal.User.PushSubscription.addEventListener('change', updateButtonVisibility);
+          }
+
+          if (subBtn) {
+            subBtn.addEventListener('click', async function () {
+              try {
+                await OneSignal.Notifications.requestPermission();
+                updateButtonVisibility();
+              } catch (errPerm) {
+                console.warn('Request permission error:', errPerm);
+              }
+            });
+          }
+
+          /* ดักรับแจ้งเตือนเมื่อผู้ใช้กำลังเปิดแอปค้างไว้ (Foreground) */
+          if (OneSignal.Notifications && typeof OneSignal.Notifications.addEventListener === 'function') {
+            OneSignal.Notifications.addEventListener('foregroundWillDisplay', function (event) {
+              try {
+                var n = event && event.notification ? event.notification : {};
+                showInAppBanner(n.title || 'Master Classroom', n.body || '');
+              } catch (errFg) {
+                console.warn('Foreground notification error:', errFg);
+              }
+            });
+          }
+        } catch (errInit) {
+          console.warn('OneSignal init error:', errInit);
+        }
+      });
     })();
-
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.init({
-        appId: "b4e9ec66-6535-4c92-bc2d-39ba8ebe9364",
-        serviceWorkerParam: { scope: "/master-classroom/" },
-        serviceWorkerPath: "master-classroom/sw.js"
-      });
-
-      const subBtn = document.getElementById('push-subscribe-btn');
-
-      function updateButtonVisibility() {
-        const isOptedIn = OneSignal.User.PushSubscription.optedIn;
-        subBtn.style.display = isOptedIn ? 'none' : 'flex';
-      }
-
-      updateButtonVisibility();
-      OneSignal.User.PushSubscription.addEventListener('change', updateButtonVisibility);
-
-      subBtn.addEventListener('click', async function () {
-        await OneSignal.Notifications.requestPermission();
-        updateButtonVisibility();
-      });
-    });
   </script>
 </body>
 </html>
